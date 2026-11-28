@@ -10987,6 +10987,7 @@ do
 	local settings = {
 		PullStrength = 0.5,
 		Stickiness = 1,
+		PullRange = 7, -- how far sideways (studs) it looks for a head to pull you to
 	}
 
 	local CFG = {
@@ -11047,7 +11048,7 @@ do
 				if head then
 					local offset = head.Position - root.Position
 					local flatDist = Vector3.new(offset.X, 0, offset.Z).Magnitude
-					if flatDist <= CFG.SearchRadius
+					if flatDist <= settings.PullRange
 						and offset.Y >= -CFG.MaxBelow
 						and offset.Y <= CFG.MaxAbove
 						and flatDist < bestDist then
@@ -11418,9 +11419,11 @@ do
 
 	function HeadHop.SetPullStrength(v) settings.PullStrength = v end
 	function HeadHop.SetStickiness(v) settings.Stickiness = v end
+	function HeadHop.SetPullRange(v) settings.PullRange = v end
 	HeadHop.Defaults = {
 		PullStrength = settings.PullStrength,
 		Stickiness = settings.Stickiness,
+		PullRange = settings.PullRange,
 	}
 end
 
@@ -12075,6 +12078,7 @@ local Features = {
 		Sliders = {
 			{ Name = "PULL STRENGTH", Default = HeadHop.Defaults.PullStrength, OnChange = HeadHop.SetPullStrength },
 			{ Name = "STICKINESS", Default = HeadHop.Defaults.Stickiness, OnChange = HeadHop.SetStickiness },
+			{ Name = "PULL RANGE", Default = HeadHop.Defaults.PullRange, Min = 3, Max = 20, Suffix = " STUDS", OnChange = HeadHop.SetPullRange },
 		},
 	},
 	["BALL TP"] = {
@@ -12250,7 +12254,7 @@ local function onClick(obj, fn, useRipple)
 	end)
 end
 
--- Logo: white rounded tile, bold black "S", small diamond cut in the corner
+-- Logo: white rounded tile with a bold black "S"
 local function makeLogo(parent, px, z)
 	z = z or 6
 	local ink = Color3.fromRGB(8, 8, 10)
@@ -12270,16 +12274,6 @@ local function makeLogo(parent, px, z)
 		Text = "S",
 		TextColor3 = ink,
 		TextScaled = true,
-		ZIndex = z + 1,
-		Parent = tile,
-	})
-	create("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.84, 0.16),
-		Size = UDim2.fromScale(0.13, 0.13),
-		Rotation = 45,
-		BackgroundColor3 = ink,
-		BorderSizePixel = 0,
 		ZIndex = z + 1,
 		Parent = tile,
 	})
