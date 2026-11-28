@@ -10955,6 +10955,7 @@ local CONFIG = {
 		"Home dashboard with live FPS, ping, players and session time",
 		"Active scripts list on the home page",
 		"Potato graphics (removes all textures)",
+		"Key system",
 		"Floating button to open and close the hub (great on mobile)",
 		"UI scale setting",
 		"Smoother animations, click ripples and a new intro",
@@ -12125,6 +12126,7 @@ local featureStates = {}
 local connections = {}
 local destroyed = false
 local activePage = nil
+local unlocked = false -- becomes true once the right key is entered
 local startClock = os.clock()
 
 -- Helpers
@@ -13831,8 +13833,9 @@ floatLogo.Position = UDim2.fromScale(0.5, 0.5)
 
 local function setFloatVisible(on)
 	uiSettings.FloatButton = on
-	floatButton.Visible = on
+	floatButton.Visible = on and unlocked
 end
+floatButton.Visible = false
 
 -- Settings Page
 local function buildSettings()
@@ -14271,7 +14274,7 @@ local function hide()
 end
 
 local function toggleHub()
-	if destroyed then return end
+	if destroyed or not unlocked then return end
 	if hubVisible then hide() else show() end
 end
 
@@ -14346,6 +14349,7 @@ table.insert(connections, UserInputService.InputBegan:Connect(function(input, ga
 	end
 
 	if isKeyboard and gameProcessed then return end
+	if not unlocked then return end
 
 	if (isKeyboard and input.KeyCode == CONFIG.ToggleKey)
 		or (isGamepad and input.KeyCode == CONFIG.ToggleKeyPad) then
@@ -14515,9 +14519,215 @@ local function playIntro()
 	splash:Destroy()
 end
 
+-- Key System
+local KEY = "super"
+local KEY_FILE = "SuperHub/key.txt"
+
+local function cleanKey(text)
+	local cleaned = string.gsub(text or "", "%s", "")
+	return string.lower(cleaned)
+end
+
+local function savedKeyOk()
+	if not hasFiles() then return false end
+	local ok, data = pcall(function()
+		if not isfile(KEY_FILE) then return nil end
+		return readfile(KEY_FILE)
+	end)
+	return ok and type(data) == "string" and cleanKey(data) == KEY
+end
+
+local function saveKey()
+	if not hasFiles() then return end
+	pcall(function()
+		if typeof(makefolder) == "function"
+			and not (typeof(isfolder) == "function" and isfolder("SuperHub")) then
+			makefolder("SuperHub")
+		end
+		writefile(KEY_FILE, KEY)
+	end)
+end
+
+local function runKeySystem()
+	local done = false
+
+	local win = create("CanvasGroup", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(330, 252),
+		BackgroundColor3 = THEME.Bg,
+		GroupTransparency = 1,
+		ZIndex = 100,
+		Parent = screenGui,
+	}, { corner(UDim.new(0, 18)) })
+	create("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 130,
+		Parent = win,
+	}, { corner(UDim.new(0, 18)), stroke(THEME.Stroke, 1, 0.8) })
+	local winScale = create("UIScale", { Scale = 0.75, Parent = win })
+
+	local ring = makeRing(win, 66, 101, 2)
+	ring.Position = UDim2.new(0.5, 0, 0, 50)
+	local logo = makeLogo(win, 44, 102)
+	logo.AnchorPoint = Vector2.new(0.5, 0.5)
+	logo.Position = UDim2.new(0.5, 0, 0, 50)
+
+	label({
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 92),
+		Size = UDim2.fromOffset(290, 24),
+		Font = Enum.Font.GothamBlack,
+		Text = CONFIG.Title,
+		TextSize = 20,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 102,
+		Parent = win,
+	})
+	label({
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 118),
+		Size = UDim2.fromOffset(290, 12),
+		Font = Enum.Font.GothamBold,
+		Text = "ENTER THE KEY TO CONTINUE",
+		TextColor3 = THEME.Muted,
+		TextSize = 9,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 102,
+		Parent = win,
+	})
+
+	local boxBg = create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 142),
+		Size = UDim2.new(1, -48, 0, 36),
+		BackgroundColor3 = THEME.Card,
+		ZIndex = 102,
+		Parent = win,
+	}, { corner(UDim.new(0, 10)) })
+	local boxStroke = stroke(THEME.Stroke, 1, 0.82)
+	boxStroke.Parent = boxBg
+	local box = create("TextBox", {
+		Position = UDim2.fromOffset(12, 0),
+		Size = UDim2.new(1, -24, 1, 0),
+		BackgroundTransparency = 1,
+		ClearTextOnFocus = false,
+		Font = Enum.Font.GothamBold,
+		PlaceholderText = "KEY",
+		PlaceholderColor3 = THEME.Muted,
+		Text = "",
+		TextColor3 = THEME.Text,
+		TextSize = 13,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 103,
+		Parent = boxBg,
+	})
+	box.Focused:Connect(function()
+		tween(boxStroke, TI_FAST, { Color = THEME.Accent, Transparency = 0.2 })
+		tween(boxBg, TI_FAST, { BackgroundColor3 = THEME.CardHover })
+	end)
+	box.FocusLost:Connect(function()
+		tween(boxStroke, TI_MED, { Color = THEME.Stroke, Transparency = 0.82 })
+		tween(boxBg, TI_MED, { BackgroundColor3 = THEME.Card })
+	end)
+
+	local unlockButton = label({
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 188),
+		Size = UDim2.new(1, -48, 0, 36),
+		BackgroundColor3 = THEME.Accent,
+		BackgroundTransparency = 0,
+		Font = Enum.Font.GothamBlack,
+		Text = "UNLOCK",
+		TextColor3 = THEME.Bg,
+		TextSize = 12,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 102,
+		Parent = win,
+	})
+	corner(UDim.new(0, 10)).Parent = unlockButton
+	local unlockScale = create("UIScale", { Parent = unlockButton })
+	unlockButton.MouseEnter:Connect(function() tween(unlockScale, TI_FAST, { Scale = 1.03 }) end)
+	unlockButton.MouseLeave:Connect(function() tween(unlockScale, TI_FAST, { Scale = 1 }) end)
+
+	local status = label({
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 230),
+		Size = UDim2.fromOffset(290, 12),
+		Font = Enum.Font.GothamBold,
+		Text = "",
+		TextColor3 = THEME.Muted,
+		TextSize = 9,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 102,
+		Parent = win,
+	})
+
+	local shaking = false
+	local function shake()
+		if shaking then return end
+		shaking = true
+		task.spawn(function()
+			for _, dx in ipairs({ -10, 9, -7, 5, -3, 0 }) do
+				tween(win, TweenInfo.new(0.045, Enum.EasingStyle.Sine), {
+					Position = UDim2.new(0.5, dx, 0.5, 0),
+				})
+				task.wait(0.045)
+			end
+			shaking = false
+		end)
+	end
+
+	local function submit()
+		if done then return end
+		if cleanKey(box.Text) == KEY then
+			done = true
+			status.Text = "KEY ACCEPTED"
+			tween(status, TI_FAST, { TextColor3 = THEME.Text })
+			tween(boxStroke, TI_FAST, { Color = THEME.Accent, Transparency = 0 })
+			saveKey()
+		else
+			status.Text = "WRONG KEY, TRY AGAIN"
+			status.TextColor3 = THEME.Danger
+			tween(boxStroke, TI_FAST, { Color = THEME.Danger, Transparency = 0 })
+			shake()
+		end
+	end
+
+	onClick(unlockButton, function()
+		unlockScale.Scale = 0.94
+		tween(unlockScale, TI_SPRING, { Scale = 1 })
+		submit()
+	end, true)
+	box.FocusLost:Connect(function(enterPressed)
+		if enterPressed then submit() end
+	end)
+
+	tween(win, TI_MED, { GroupTransparency = 0 })
+	tween(winScale, TweenInfo.new(0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+
+	repeat task.wait() until done or destroyed
+
+	task.wait(0.45)
+	tween(win, TI_IN, { GroupTransparency = 1 })
+	tween(winScale, TI_IN, { Scale = 0.9 })
+	task.wait(0.32)
+	win:Destroy()
+end
+
 loadConfig(true)
 updateHideLabel()
 selectTab("HOME")
-playIntro()
-show()
-toast(CONFIG.Title .. " LOADED")
+
+if not savedKeyOk() then
+	runKeySystem()
+end
+
+if not destroyed then
+	unlocked = true
+	setFloatVisible(uiSettings.FloatButton)
+	playIntro()
+	show()
+	toast(CONFIG.Title .. " LOADED")
+end
